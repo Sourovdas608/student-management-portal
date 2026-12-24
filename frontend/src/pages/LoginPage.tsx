@@ -1,3 +1,4 @@
+
 import React, { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
@@ -15,14 +16,21 @@ function getOAuthErrorMessage(code: string | null): string {
   return OAUTH_ERROR_MESSAGES[code] ?? 'Sign-in failed. Please try again.';
 }
 
-export default function LoginPage({ onLogin }: { onLogin: () => void }) {
+export default function LoginPage({
+  onLogin,
+}: {
+  onLogin: () => Promise<void>;
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const displayedError = formError !== null ? formError : getOAuthErrorMessage(searchParams.get('error'));
+  const displayedError =
+    formError !== null
+      ? formError
+      : getOAuthErrorMessage(searchParams.get('error'));
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -30,8 +38,12 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
 
     try {
       await api.login(username, password);
-      onLogin();
-      navigate('/dashboard');
+
+      // Wait for the authenticated user information.
+      await onLogin();
+
+      // Navigate after authentication succeeds.
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setFormError((err as Error).message);
     }
@@ -40,14 +52,28 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="centered-card">
       <h1>CSE 3100 — Instructor Login</h1>
+
       <form onSubmit={handleSubmit}>
-        <input placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          placeholder="Username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+
+        <input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+
         <button type="submit">Log in</button>
       </form>
+
       <a className="btn-ghost oauth-link" href="/api/auth/google">
         Sign in with Google
       </a>
+
       {displayedError && (
         <p className="error" role="alert">
           {displayedError}
